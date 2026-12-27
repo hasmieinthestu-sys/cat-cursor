@@ -1,5 +1,9 @@
 # Cat Cursor
 
+> **Hyprland Linux Playground Fork** — See **[`linux/README.md`](linux/README.md)** for the expanded Linux/Hyprland build featuring autonomous physics, 2 interactive 3D balls, random stealth stalking props, a koi fish puddle, a draggable/resizable Studio PC desk cat, directional head petting, belly-play, and ephemeral typing reactions.
+>
+> Upstream credit: originally created by [brocketdesign/cat-cursor](https://github.com/brocketdesign/cat-cursor), with Hyprland Linux port foundation by Jiri Popek ([`jardous`, PR #10](https://github.com/brocketdesign/cat-cursor/pull/10)).
+
 Your mouse pointer, replaced by a little cat that runs after your mouse. Or a fox. Or a bunny.
 
 ![Characters running and talking](docs/demo.gif)

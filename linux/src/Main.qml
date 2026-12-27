@@ -121,10 +121,17 @@ ApplicationWindow {
                     ColumnLayout {
                         visible: tabs.currentIndex === 0
                         Setting { caption: qsTr("Size"); field: "size"; low: 24; high: 140; step: 1 }
+                        Setting { caption: qsTr("Distance"); field: "distance"; low: 0; high: 150; step: 1 }
                         Setting { caption: qsTr("Sleep after"); field: "idle"; low: 2; high: 60; step: 1 }
                         Setting { caption: qsTr("Volume"); field: "volume"; low: 0; high: 100; step: 1 }
                         Switch { text: qsTr("Replace arrow"); checked: win.design.replace; onToggled: backend.set("replace", checked) }
                         Switch { text: qsTr("Ball of yarn"); checked: win.design.yarn; onToggled: backend.set("yarn", checked) }
+                        Switch { text: qsTr("Free roam"); checked: win.design.freeRoam; onToggled: backend.set("freeRoam", checked) }
+                        Switch { text: qsTr("Desk cat"); checked: win.design.buddy; onToggled: backend.set("buddy", checked) }
+                        Setting { visible: win.design.buddy; caption: qsTr("Desk size"); field: "buddySize"; low: 24; high: 140; step: 1 }
+                        Setting { visible: win.design.buddy; caption: qsTr("Desk X"); field: "buddyX"; low: 0; high: 100; step: 1 }
+                        Setting { visible: win.design.buddy; caption: qsTr("Desk Y"); field: "buddyY"; low: 0; high: 100; step: 1 }
+                        Switch { text: qsTr("White outline"); checked: win.design.whiteOutline; onToggled: backend.set("whiteOutline", checked) }
                         Label {
                             Layout.fillWidth: true
                             wrapMode: Text.Wrap

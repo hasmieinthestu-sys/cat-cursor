@@ -119,6 +119,10 @@ layout(location=0) out vec4 result;
         if (part <= 6 && part != 2) m=1;
         if (pat==7 && (part==8 || (part==2 && uu > -.25))) m=1;
     } else if (pat == 1) {""")
+    body = body.replace(
+        "float halo = .10 * smoothstep(ow + 3.5, ow, D);",
+        "float halo = ow > .01 ? .10 * smoothstep(ow + 3.5, ow, D) : 0.0;",
+    )
     return "#version 430 core\n"+body+"\nvoid main(){ result=fs(gl_FragCoord); }\n"
 
 

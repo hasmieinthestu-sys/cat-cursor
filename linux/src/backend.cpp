@@ -18,14 +18,29 @@ Backend::Backend(bool persist) : saving(persist) {
     options.insert(QVariantMap{{"size", 64},
                                {"volume", 0},
                                {"idle", 6},
-                               {"yarn", false},
+                               {"yarn", true},
+                               {"freeRoam", false},
+                               {"buddy", true},
+                               {"buddyPlay", false},
+                               {"buddySize", 56},
+                               {"buddyX", 94.0},
+                               {"buddyY", 93.0},
                                {"index", 0},
                                {"image", ""},
-                               {"replace", true}});
+                               {"replace", true},
+                               {"distance", 40},
+                               {"whiteOutline", false}});
     if (saving) {
         QSettings prefs("CatCursor", "Hyprland");
         styles.append(prefs.value("custom").toList());
-        options.insert(prefs.value("settings").toMap());
+        auto saved = prefs.value("settings").toMap();
+        bool hasFreeRoam = saved.contains("freeRoam");
+        bool hasBuddy = saved.contains("buddy");
+        options.insert(saved);
+        if (!hasFreeRoam)
+            options["yarn"] = true;
+        if (!hasBuddy)
+            options["buddy"] = true;
     }
 }
 /** @brief Persist both the active design and named copies. */
@@ -68,7 +83,8 @@ void Backend::saveStyle(QString name) {
     if (name.trimmed().isEmpty())
         return;
     auto copy = options;
-    for (auto k : {"index", "volume", "idle", "size", "yarn", "replace"})
+    for (auto k : {"index", "volume", "idle", "size", "yarn", "freeRoam", "buddy", "buddyPlay",
+                   "buddySize", "buddyX", "buddyY", "replace", "distance", "whiteOutline"})
         copy.remove(k);
     copy["name"] = name.trimmed();
     styles.append(copy);
