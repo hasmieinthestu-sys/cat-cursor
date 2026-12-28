@@ -114,7 +114,7 @@ void Motion::bounceBalls(QPointF limit, double dt) {
         }
     }
 }
-/** @brief Spawn the koi pond and initialize 3 gentle swimming koi fish. */
+/** @brief Spawn the koi pond and initialize 4 gentle swimming koi fish (all 4 species). */
 void KoiPond::spawn(QPointF center, double now, double s) {
     auto *rng = QRandomGenerator::global();
     pos = center;
@@ -123,14 +123,16 @@ void KoiPond::spawn(QPointF center, double now, double s) {
     lastVisitorAt = now;
     fadeOutAt = -10;
     lastPointerRippleAt = -10;
+    nextSpoutRippleAt = now + 0.35;
+    nextWakeRippleAt = now + 0.50;
     active = true;
     nextRipple = 0;
     for (auto &r : ripples)
         r = PondRipple{};
-    const double baseAngles[3] = {0.4, 2.5, -1.35};
-    const double baseSizes[3] = {1.05, .92, .98};
-    for (int i = 0; i < 3; ++i) {
-        double a = baseAngles[i] + (rng->generateDouble() - .5) * .45;
+    const double baseAngles[4] = {0.25, 1.95, 3.35, -1.10};
+    const double baseSizes[4] = {1.12, 0.94, 1.06, 0.98};
+    for (int i = 0; i < 4; ++i) {
+        double a = baseAngles[i] + (rng->generateDouble() - .5) * .35;
         double rad = .28 + rng->generateDouble() * .26;
         fish[i].x = std::cos(a) * rx * rad;
         fish[i].y = std::sin(a) * ry * rad;
@@ -169,12 +171,16 @@ void KoiPond::addRipple(double lx, double ly, double now, double maxR, bool spla
 void KoiPond::step(double now, double dt, QPointF pointerPos, double pointerSpd) {
     if (!active)
         return;
-    if (fadeOutAt < 0 && now - lastVisitorAt > 4.0)
-        fadeOutAt = now;
-    if (fadeOutAt >= 0 && now - fadeOutAt >= .85) {
-        active = false;
+    if (!persistent) {
+        if (fadeOutAt < 0 && now - lastVisitorAt > 4.0)
+            fadeOutAt = now;
+        if (fadeOutAt >= 0 && now - fadeOutAt >= .85) {
+            active = false;
+            fadeOutAt = -10;
+            return;
+        }
+    } else {
         fadeOutAt = -10;
-        return;
     }
     // Gentle ripple + scatter when cursor brushes quickly across the puddle
     double safeS = std::max(.5, scale);
@@ -184,6 +190,10 @@ void KoiPond::step(double now, double dt, QPointF pointerPos, double pointerSpd)
     if (pe < 1.0 && pointerSpd > 220.0 && now - lastPointerRippleAt > .25) {
         lastPointerRippleAt = now;
         addRipple(plx, ply, now, 30.0, true);
+    }
+    if (nextSpoutRippleAt < 0 || now >= nextSpoutRippleAt) {
+        nextSpoutRippleAt = now + 0.85;
+        addRipple(rx * .31, -ry * .23, now, 24.0, false);
     }
     double limX = rx * .74;
     double limY = ry * .74;
@@ -216,5 +226,11 @@ void KoiPond::step(double now, double dt, QPointF pointerPos, double pointerSpd)
             f.y *= sc;
         }
         f.tailPhase += dt * (6.0 + f.speed * .14);
+        if (nextWakeRippleAt < 0 || now >= nextWakeRippleAt) {
+            double lx = f.x - std::cos(f.heading) * 11.0;
+            double ly = f.y - std::sin(f.heading) * 11.0;
+            addRipple(lx, ly, now, f.dartTimer > 0.25 ? 20.0 : 14.0, false);
+            nextWakeRippleAt = now + (f.dartTimer > 0.25 ? 0.18 : 0.65);
+        }
     }
 }

@@ -33,6 +33,8 @@ target_compile_options(catcursor_core PUBLIC -Wall -Wextra)
 target_link_libraries(catcursor_core PUBLIC LayerShellQt::Interface Qt6::Multimedia)
 file(GLOB sounds CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/../Sounds/*.wav")
 qt_add_resources(catcursor_core voices PREFIX "/" BASE "${CMAKE_CURRENT_SOURCE_DIR}/../Sounds" FILES ${sounds})
+file(GLOB sprites CONFIGURE_DEPENDS "${CMAKE_CURRENT_SOURCE_DIR}/src/sprites/*.png")
+qt_add_resources(catcursor_core sprites PREFIX "/sprites" BASE "${CMAKE_CURRENT_SOURCE_DIR}/src/sprites" FILES ${sprites})
 
 add_executable(catcursor src/main.cpp src/resources.qrc)
 target_link_libraries(catcursor PRIVATE catcursor_core)
@@ -47,10 +49,16 @@ target_link_libraries(catcursor_tests PRIVATE catcursor_core Qt6::Test)
 add_test(NAME catcursor_tests COMMAND catcursor_tests)
 set_tests_properties(catcursor_tests PROPERTIES ENVIRONMENT QT_QPA_PLATFORM=offscreen)
 
+add_executable(render_style_ref scripts/render_style_ref.cpp src/resources.qrc)
+target_link_libraries(render_style_ref PRIVATE catcursor_core)
+
+add_executable(catcursor-demo scripts/demo_visualizer.cpp src/resources.qrc)
+target_link_libraries(catcursor-demo PRIVATE catcursor_core)
+
 # `cmake --install build --prefix ~/.local` puts the app in the launcher
 # before it is packaged; a package installs the same files under /usr.
 include(GNUInstallDirs)
-install(TARGETS catcursor RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
+install(TARGETS catcursor catcursor-demo RUNTIME DESTINATION ${CMAKE_INSTALL_BINDIR})
 install(FILES share/catcursor.desktop DESTINATION ${CMAKE_INSTALL_DATADIR}/applications)
 install(FILES share/catcursor.svg DESTINATION ${CMAKE_INSTALL_DATADIR}/icons/hicolor/scalable/apps)
 install(FILES LICENSE DESTINATION ${CMAKE_INSTALL_DATADIR}/licenses/catcursor)

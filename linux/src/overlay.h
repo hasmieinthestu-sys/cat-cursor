@@ -13,9 +13,9 @@ class Overlay final : public QRasterWindow {
     Motion motion;
     QElapsedTimer clock;
     QTimer timer;
-    QLocalSocket ipc, events, tugIpc;
+    QLocalSocket ipc, events, tugIpc, fsIpc;
     QString socketPath;
-    QByteArray tugCmd;
+    QByteArray tugCmd, fsReply;
     QProcess guard, volumeEvents;
     double heartbeat = -1, lastQuery = -1, volumeChange = -1;
     bool replacing = false;
@@ -29,8 +29,12 @@ class Overlay final : public QRasterWindow {
     int grabbedBallIdx = -1;
     bool deskPressPending = false;
     QPointF deskPressPos{}, deskDragOffset{};
+    bool pondPressPending = false;
+    int pondPressIdx = -1;
+    QPointF pondPressPos{}, pondDragOffset{};
     bool prevYarn = false, wasActive = true;
     bool dirty = true, pending = false, tugPending = false, wasTugging = false;
+    bool fsPending = false, fsQueued = false;
     QByteArray reply;
     struct KbdState {
         bool shiftL = false, shiftR = false;
@@ -44,8 +48,12 @@ class Overlay final : public QRasterWindow {
     void play(QString name);
     double buddyScale() const;
     bool hitBuddyDesk(QPointF pt) const;
+    int hitKoiPond(QPointF pt) const;
+    int hitShelfProp(QPointF pt) const;
     bool altHeld() const;
     void tugCursor(QPointF target);
+    void queryFullscreen();
+    QPointF moviePopcornPos() const;
     void tick();
     void mouse(QFile *device);
     void keyboard(QFile *device);

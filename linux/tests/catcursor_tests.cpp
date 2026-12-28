@@ -15,6 +15,7 @@
 
 #include "backend.h"
 #include "draw.h"
+#include "rig.h"
 #include "theme.h"
 #include "translator.h"
 
@@ -432,6 +433,244 @@ private slots:
         QTest::keyClick(window, Qt::Key_Escape);
         QTRY_VERIFY(!help->property("visible").toBool());
 
+        QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
+        QCoreApplication::removeTranslator(&translator);
+    }
+
+    /** @brief Every bundled PNG sprite loads cleanly with alpha and renders visible pixels. */
+    void spritesLoadAndRenderCleanly() {
+        const QStringList names{
+            "pond_basin",        "pond_surface",       "koi_kohaku",        "koi_yamabuki",
+            "koi_showa",         "koi_asagi",          "water_splash",      "water_ripple",
+            "ball_yarn",         "ball_tennis",        "ball_jingle",       "movie_popcorn",
+            "mini_keyboard",     "puff_cloud",         "prop_bush_tree",    "prop_cupboard",
+            "prop_retro_tv",     "prop_cardboard_box", "prop_aim_reticle",  "prop_cactus_pot",
+            "desk_pc_tower",     "desk_monitor_back",  "desk_mech_keyboard","desk_wireless_mouse",
+            "desk_coffee_mug",   "desk_mini_succulent",
+        };
+        for (const QString &name : names) {
+            QImage img(":/sprites/" + name + ".png");
+            QVERIFY2(!img.isNull(), qPrintable("Missing sprite: " + name));
+            QVERIFY2(img.hasAlphaChannel(), qPrintable("No alpha channel: " + name));
+        }
+
+        auto countAlpha = [](const QImage &im) {
+            int n = 0;
+            for (int y = 0; y < im.height(); ++y)
+                for (int x = 0; x < im.width(); ++x)
+                    n += qAlpha(im.pixel(x, y)) > 16;
+            return n;
+        };
+
+        Motion m;
+        m.ready = true;
+        m.buddyReady = true;
+        m.buddyAtDesk = true;
+        m.buddyDesk = {160, 140};
+        m.buddyPos = {160, 140};
+        m.pond.persistent = true;
+        m.pond.spawn({180, 140}, 1.0, 1.0);
+        m.pond.addRipple(0, 0, 1.1, 32.0, true);
+
+        QImage pondImg(360, 260, QImage::Format_ARGB32_Premultiplied);
+        pondImg.fill(Qt::transparent);
+        {
+            QPainter p(&pondImg);
+            drawKoiPond(p, m.pond, 1.0);
+            drawKoiPondSplashes(p, m.pond, 1.0, false);
+        }
+        QImage pondImg2(360, 260, QImage::Format_ARGB32_Premultiplied);
+        pondImg2.fill(Qt::transparent);
+        {
+            QPainter p(&pondImg2);
+            drawKoiPond(p, m.pond, 1.6);
+            drawKoiPondSplashes(p, m.pond, 1.6, false);
+        }
+        QVERIFY(countAlpha(pondImg) > 5000);
+        QVERIFY(pondImg != pondImg2);
+
+        for (int style : {0, 1, 2}) {
+            QImage bImg(80, 80, QImage::Format_ARGB32_Premultiplied);
+            bImg.fill(Qt::transparent);
+            QPainter p(&bImg);
+            drawToyBall(p, {40, 40}, {0, 0}, 0.0, 0.3, 0.1, style);
+            QVERIFY(countAlpha(bImg) > 200);
+        }
+
+        for (int kind : {4, 5}) {
+            StalkProp sp;
+            sp.active = true;
+            sp.kind = kind;
+            sp.bornAt = 0.0;
+            sp.scale = 1.0;
+            sp.pos = {120, 140};
+            sp.aimFrom = {20, 20};
+            sp.aimTo = {120, 100};
+            QImage pImg(240, 200, QImage::Format_ARGB32_Premultiplied);
+            pImg.fill(Qt::transparent);
+            QPainter p(&pImg);
+            drawStalkProp(p, sp, 1.0);
+            QVERIFY2(countAlpha(pImg) > 200, qPrintable(QString("Empty stalk prop kind=%1").arg(kind)));
+        }
+
+        for (int kind = 0; kind < 6; ++kind) {
+            ShelfProp sp;
+            sp.active = true;
+            sp.kind = kind;
+            sp.state = ShelfProp::State::resting;
+            sp.bornAt = 0.0;
+            sp.scale = 1.0;
+            sp.pos = {60, 80};
+            QImage pImg(120, 120, QImage::Format_ARGB32_Premultiplied);
+            pImg.fill(Qt::transparent);
+            QPainter p(&pImg);
+            drawShelfProp(p, sp, 1.0);
+            QVERIFY2(countAlpha(pImg) > 100, qPrintable(QString("Empty shelf prop kind=%1").arg(kind)));
+        }
+
+        QImage deskImg(300, 240, QImage::Format_ARGB32_Premultiplied);
+        deskImg.fill(Qt::transparent);
+        {
+            QPainter p(&deskImg);
+            drawBuddyDeskBack(p, m, 1.0, 1.2);
+            drawBuddyDeskFront(p, m, 1.0, 1.2);
+        }
+        QVERIFY(countAlpha(deskImg) > 1000);
+
+        QImage popImg(120, 120, QImage::Format_ARGB32_Premultiplied);
+        popImg.fill(Qt::transparent);
+        {
+            QPainter p(&popImg);
+            drawMoviePopcorn(p, {60, 95}, 1.0, 1.0, 1.0);
+        }
+        QVERIFY(countAlpha(popImg) > 300);
+
+        // Verify top-shelf cat at shelfY=32, shelfSize=42 renders clearly with zero clipping at row y=0.
+        resetCatTiming();
+        Motion sm;
+        QVariantMap sStyle = Backend().data();
+        sStyle["shelfCats"] = true;
+        sStyle["shelfCatCount"] = 1;
+        sStyle["shelfY"] = 32.0;
+        sStyle["shelfSize"] = 42.0;
+        sStyle["movieMode"] = false;
+        sm.move({960, 540}, 0.0);
+        for (int i = 0; i < 20; ++i)
+            stepShelf(sm, sStyle, i * 0.016, {1920, 1080});
+        QVERIFY(sm.shelfCats[0].active);
+        double sk = 42.0 / 64.0;
+        QImage shelfImg(160, 100, QImage::Format_ARGB32_Premultiplied);
+        shelfImg.fill(Qt::transparent);
+        {
+            QPainter p(&shelfImg);
+            p.translate(80.0, 32.0 - 43.0 * .64 * sk);
+            p.scale(sk, sk);
+            renderShelfCat(p, sStyle, sm, 0, 0.32);
+        }
+        QVERIFY(countAlpha(shelfImg) > 250);
+        int topRowClipped = 0;
+        for (int x = 0; x < shelfImg.width(); ++x) {
+            if (qAlpha(shelfImg.pixel(x, 0)) > 20)
+                ++topRowClipped;
+        }
+        QCOMPARE(topRowClipped, 0);
+    }
+
+    /** @brief Extra cats CRUD enforces cap of 6, persists/strips cleanly, and renders resized floor cats & window props. */
+    void extraCatsCrudAndRender() {
+        Backend backend;
+        backend.choose(4); // Siamese
+        backend.addExtraCat(QStringLiteral("roam"));
+        QCOMPARE(backend.data().value("extraCats").toList().at(0).toMap().value("preset").toInt(), 4);
+        backend.choose(0);
+        for (int i = 1; i < 8; ++i)
+            backend.addExtraCat(i % 2 == 0 ? QStringLiteral("roam") : QStringLiteral("shelf"));
+        QCOMPARE(backend.data().value("extraCats").toList().size(), 6);
+
+        backend.updateExtraCat(0, QStringLiteral("size"), 200);
+        QCOMPARE(backend.data().value("extraCats").toList().at(0).toMap().value("size").toInt(), 140);
+        backend.updateExtraCat(1, QStringLiteral("size"), 200);
+        QCOMPARE(backend.data().value("extraCats").toList().at(1).toMap().value("size").toInt(), 100);
+        backend.updateExtraCat(0, QStringLiteral("role"), QStringLiteral("shelf"));
+        QCOMPARE(backend.data().value("extraCats").toList().at(0).toMap().value("size").toInt(), 100);
+        backend.updateExtraCat(0, QStringLiteral("role"), QStringLiteral("roam"));
+        backend.updateExtraCat(0, QStringLiteral("preset"), 6);
+
+        resetCatTiming();
+        Motion m;
+        m.move({500, 500}, 0.0);
+        QVariantMap st = backend.data();
+        stepExtraFloorCats(m, st, 0.0, {1920, 1080});
+        QVERIFY(m.extraFloorCats[0].active);
+
+        QImage ecImg(160, 160, QImage::Format_ARGB32_Premultiplied);
+        ecImg.fill(Qt::transparent);
+        {
+            QPainter p(&ecImg);
+            p.translate(80, 110);
+            renderExtraFloorCat(p, backend.styleForPreset(m.extraFloorCats[0].presetIdx), m, 0, 0.1);
+        }
+        int ecPixels = 0;
+        for (int y = 0; y < ecImg.height(); ++y)
+            for (int x = 0; x < ecImg.width(); ++x)
+                ecPixels += qAlpha(ecImg.pixel(x, y)) > 16;
+        QVERIFY(ecPixels > 250);
+
+        ShelfProp sp;
+        sp.active = true;
+        sp.kind = 0;
+        sp.state = ShelfProp::State::resting;
+        sp.bornAt = 0.0;
+        sp.scale = 1.5;
+        sp.pos = {80, 100};
+        QImage propImg(160, 160, QImage::Format_ARGB32_Premultiplied);
+        propImg.fill(Qt::transparent);
+        {
+            QPainter p(&propImg);
+            drawShelfProp(p, sp, 1.0);
+        }
+        int pPixels = 0;
+        for (int y = 0; y < propImg.height(); ++y)
+            for (int x = 0; x < propImg.width(); ++x)
+                pPixels += qAlpha(propImg.pixel(x, y)) > 16;
+        QVERIFY(pPixels > 400);
+
+        backend.removeExtraCat(0);
+        QCOMPARE(backend.data().value("extraCats").toList().size(), 5);
+
+        // QML regression check: ComboBox.activated(index) must not shadow Repeater delegate index.
+        QTemporaryDir dir;
+        Translator translator(dir.path() + "/language");
+        QCoreApplication::installTranslator(&translator);
+        Theme theme(dir.path());
+        Backend qmlBackend;
+        qmlBackend.choose(4); // Siamese
+        qmlBackend.addExtraCat(QStringLiteral("roam"));
+        QCOMPARE(qmlBackend.data().value("extraCats").toList().at(0).toMap().value("preset").toInt(), 4);
+
+        QQmlApplicationEngine engine;
+        QStringList warnings;
+        connect(&engine, &QQmlEngine::warnings, this, [&](const QList<QQmlError> &errors) {
+            for (const auto &error : errors)
+                warnings << error.toString();
+        });
+        engine.rootContext()->setContextProperty("translator", &translator);
+        engine.rootContext()->setContextProperty("theme", &theme);
+        engine.rootContext()->setContextProperty("backend", &qmlBackend);
+        engine.load(QUrl("qrc:/Main.qml"));
+        QVERIFY(!engine.rootObjects().isEmpty());
+        auto *window = qobject_cast<QQuickWindow *>(engine.rootObjects().first());
+        QVERIFY(window);
+        QTRY_VERIFY(item(window->contentItem(), "extraCoat_0") != nullptr);
+        QTRY_VERIFY(item(window->contentItem(), "extraRole_0") != nullptr);
+        auto *coatBox = item(window->contentItem(), "extraCoat_0");
+        QMetaObject::invokeMethod(coatBox, "activated", Q_ARG(int, 3)); // Calico
+        QTRY_VERIFY(item(window->contentItem(), "extraRole_0") != nullptr);
+        auto *roleBox = item(window->contentItem(), "extraRole_0");
+        QMetaObject::invokeMethod(roleBox, "activated", Q_ARG(int, 2)); // Window edge
+        const QVariantMap updated = qmlBackend.data().value("extraCats").toList().at(0).toMap();
+        QCOMPARE(updated.value("preset").toInt(), 3);
+        QCOMPARE(updated.value("role").toString(), QStringLiteral("shelf"));
         QVERIFY2(warnings.isEmpty(), qPrintable(warnings.join('\n')));
         QCoreApplication::removeTranslator(&translator);
     }
